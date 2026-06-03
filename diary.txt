@@ -158,3 +158,16 @@ Now on prem:
 docker load -i ner-evaluator-v1.tar
 
 docker run --rm ner-evaluator:v1
+
+## Deciding about a model
+Since my computer does not have enough space I cantrun the second model.
+I will try to lay an outline for how to choose a model.
+Looking at the model that we could run we see that it is not very good at the strict and exact evaluations 
+but it is pretty good in type and partial, which indicate that the model detects the boundries approximately and not a perfect match.
+It looks like the model detects the entities mostly correctly.
+With good post processing I believe we can fix the mismatched boundaries.
+The decision between model depends on the following:
+1. Confusion Matrix - understand if there are some labels that are confused more then other that you dont want to miss / other imbalances
+2. Model inference speed - depending on the system requirements
+3. What is the cost of a missed entity
+4. What is the cost of a partial boundary

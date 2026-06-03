@@ -1,0 +1,160 @@
+Monday:
+I have 2 hours.
+lets try to use ai to help us.
+I downloaded the dataset and ask chat what format is used - it said CoNLL/BIO format (which is token-label format)
+I wrote a simple parser to json and ignored lines that included only label without token
+I looked at the format and that the dataset seems good
+i made sure that the labels of all the test, valid, train are the same.
+They are: ['I-Idus', 'I-SamFile', 'B-Features', 'B-SamFile', 'B-Way', 'B-OffAct', 'B-Exp', 'I-OffAct', 'I-SecTeam', 'B-Idus', 'I-Org', 'I-Area', 'I-Features', 'I-HackOrg', 'B-HackOrg', 'B-Area', 'I-Purp', 'I-Way', 'I-Exp', 'B-SecTeam', 'I-Tool', 
+'I-Time', 'B-Purp', 'B-Tool', 'B-Org', 'O', 'B-Time']
+
+Now lets move on to the models:
+
+Looking at config.json in Cyner-xlm-roberta-base we see the following output format:
+"id2label": {
+    "0": "O",
+    "1": "B-System",
+    "2": "B-Organization",
+    "3": "I-Organization",
+    "4": "B-Vulnerability",
+    "5": "I-Vulnerability",
+    "6": "B-Malware",
+    "7": "B-Indicator",
+    "8": "I-System",
+    "9": "I-Indicator",
+    "10": "I-Malware"
+  }
+
+Looking at config.json in SecureBERT-NER we get the following output format:
+{
+  "0": "O", 
+  "1": "B-TIME", 
+  "2": "I-TIME", 
+  "3": "B-LOC", 
+  "4": "B-SECTEAM", 
+  "5": "I-SECTEAM", 
+  "6": "B-TOOL", 
+  "7": "B-IDTY", 
+  "8": "I-IDTY", 
+  "9": "B-MAL", 
+  "10": "B-APT", 
+  "11": "I-APT", 
+  "12": "I-TOOL", 
+  "13": "B-VULNAME", 
+  "14": "B-VULID", 
+  "15": "I-LOC", 
+  "16": "B-ENCR", 
+  "17": "B-FILE", 
+  "18": "B-SHA2", 
+  "19": "B-URL", 
+  "20": "B-IP", 
+  "21": "PROT", 
+  "22": "B-ACT", 
+  "23": "I-ACT", 
+  "24": "B-MD5", 
+  "25": "I-FILE", 
+  "26": "B-DOM", 
+  "27": "I-MAL", 
+  "28": "B-OS", 
+  "29": "B-SHA1", 
+  "30": "I-URL", 
+  "31": "I-IP", 
+  "32": "I-SHA2", 
+  "33": "I-OS", 
+  "34": "B-PROT", 
+  "35": "I-VULNAME", 
+  "36": "I-PROT", 
+  "37": "B-EMAIL", 
+  "38": "I-EMAIL", 
+  "39": "I-ENCR"
+  }
+
+  We can see that we dont have the same labels for the models as well as our dataset.
+  I am gonna try to determine what types are the same and what i cant compare.
+  I noted that in the instructions I already have a mapping! fun.
+  Now we need to decide what happens when mappingis not 1 to 1 (which is not).
+  If model output is mapped to more than 1 label in the dataset:
+  - We will want to convert the model output to the first option
+  - We will want to replace all the "same" outputs in the dataset to the first option
+  If the model output is mapped to 0 labels in the dataset we will mark it as "other"
+
+Now this is done. I need some more time tomorrow.
+
+Tuesday:
+I wrote all the code to convert all the outputs to the same format as the dataset and noticed a problem that might occur.
+The format of the output of the model does not restrict itself to words. it might return indexes in the middle of words (There seem to be nothing to prevent it).
+So when computing the evaluation I used the indexes for the comparison - not exactly how they said to use it in the website of the evaluation technique.
+
+Now I wrote all the code for evaluation but I am struggling with running the bigger model on my coputer since it has less than 1GB
+of free space - I am toast.
+I don't have much time to fix it today so I will run only one model for now and I hope that later I will find a fast solution.
+
+The evaluation code ran and I got the results for SecureBERT-NER:
+{
+  "strict": {
+    "metrics": {
+      "COR": 685,
+      "INC": 965,
+      "PAR": 0,
+      "MIS": 344,
+      "SPU": 442
+    },
+    "precision": 0.3274,
+    "recall": 0.3435,
+    "f1": 0.3353
+  },
+  "exact": {
+    "metrics": {
+      "COR": 739,
+      "INC": 911,
+      "PAR": 0,
+      "MIS": 344,
+      "SPU": 442
+    },
+    "precision": 0.3533,
+    "recall": 0.3706,
+    "f1": 0.3617
+  },
+  "type": {
+    "metrics": {
+      "COR": 1442,
+      "INC": 208,
+      "PAR": 0,
+      "MIS": 344,
+      "SPU": 442
+    },
+    "precision": 0.6893,
+    "recall": 0.7232,
+    "f1": 0.7058
+  },
+  "partial": {
+    "metrics": {
+      "COR": 739,
+      "INC": 0,
+      "PAR": 911,
+      "MIS": 344,
+      "SPU": 442
+    },
+    "precision": 0.5710,
+    "recall": 0.5990,
+    "f1": 0.5847
+  }
+}
+
+Does not seem very good for me but on initial look the model is small and also it seems like the calculation is done correctly.
+Had I had more time, I would have looked more into it to make sure I don't have a small bug with my evaluation.
+
+For now lets build docker image. ofr this we want to download the model localy (which now we did).
+
+# Build the docker image
+docker build -t ner-evaluator:v1 .
+
+# Save image to a tarball
+docker save -o ner-evaluator-v1.tar ner-evaluator:v1
+
+Now on prem:
+
+# Load the image from the tarball
+docker load -i ner-evaluator-v1.tar
+
+docker run --rm ner-evaluator:v1
